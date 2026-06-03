@@ -1,0 +1,57 @@
+{
+  "name": "rails-extention",
+  "displayName": "Rails Extention",
+  "description": "Rails の規約ベースで コントローラー↔ビュー、render→partial、パスヘルパー→routes を素早く行き来する",
+  "version": "0.0.1",
+  "publisher": "hazm",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.84.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Other"
+  ],
+  "keywords": [
+    "rails",
+    "ruby",
+    "navigation",
+    "codelens"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "railsExtention.openTargets",
+        "title": "Rails Extention: 関連ビューを開く"
+      },
+      {
+        "command": "railsExtention.openControllerAction",
+        "title": "Rails Extention: コントローラーアクションを開く"
+      }
+    ],
+    "configuration": {
+      "title": "Rails Extention",
+      "properties": {
+        "railsExtention.enableCodeLens": {
+          "type": "boolean",
+          "default": true,
+          "description": "アクション↔ビューの CodeLens を表示する"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "vscode:prepublish": "npm run compile"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@types/vscode": "^1.84.0",
+    "typescript": "^5.4.0"
+  }
+}
