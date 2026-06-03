@@ -2,7 +2,10 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import {
   controllerForView,
+  controllerScopeFiles,
   controllerViewIndex,
+  findDefLine,
+  findDefLineInFile,
   findRoutesFile,
   locateRouteLine,
   resolvePartial,
@@ -144,6 +147,52 @@ class RouteDefinitionProvider implements vscode.DefinitionProvider {
   }
 }
 
+// ── DefinitionProvider: before_action :sym 等 → メソッド定義 ───────────
+const CALLBACK_KEYWORDS = [
+  'before_action', 'after_action', 'around_action',
+  'prepend_before_action', 'prepend_after_action', 'prepend_around_action',
+  'append_before_action', 'append_after_action', 'append_around_action',
+  'skip_before_action', 'skip_after_action', 'skip_around_action',
+  'before_filter', 'after_filter', 'around_filter', 'skip_before_filter', 'skip_after_filter',
+  'before_validation', 'after_validation',
+  'before_save', 'after_save', 'around_save',
+  'before_create', 'after_create', 'around_create',
+  'before_update', 'after_update', 'around_update',
+  'before_destroy', 'after_destroy', 'around_destroy',
+  'after_commit', 'after_rollback', 'after_initialize', 'after_find', 'after_touch',
+  'helper_method', 'rescue_from',
+];
+const CALLBACK_RE = new RegExp(`^\\s*(${CALLBACK_KEYWORDS.join('|')})\\b`);
+
+class CallbackDefinitionProvider implements vscode.DefinitionProvider {
+  provideDefinition(doc: vscode.TextDocument, position: vscode.Position): vscode.Definition | undefined {
+    if (!CALLBACK_RE.test(doc.lineAt(position.line).text)) {
+      return undefined;
+    }
+    // `:set_article` 形式（先頭コロンを含めて取得し剥がす）か、%i[...] 内の素の名前
+    const symRange = doc.getWordRangeAtPosition(position, /:[A-Za-z_][A-Za-z0-9_]*[!?]?/);
+    const wordRange = symRange ?? doc.getWordRangeAtPosition(position, /[A-Za-z_][A-Za-z0-9_]*[!?]?/);
+    if (!wordRange) {
+      return undefined;
+    }
+    const name = doc.getText(wordRange).replace(/^:/, '');
+
+    // 1) 同一ファイル（未保存の編集も反映される doc を直接探索）
+    const localLine = findDefLine(doc.getText(), name);
+    if (localLine !== null) {
+      return new vscode.Location(doc.uri, new vscode.Position(localLine, 0));
+    }
+    // 2) ApplicationController / controllers/concerns
+    for (const file of controllerScopeFiles(doc.fileName)) {
+      const line = findDefLineInFile(file, name);
+      if (line !== null) {
+        return new vscode.Location(vscode.Uri.file(file), new vscode.Position(line, 0));
+      }
+    }
+    return undefined;
+  }
+}
+
 // ── Commands ──────────────────────────────────────────────────────────
 async function openTargets(targets: string[]): Promise<void> {
   if (!targets || targets.length === 0) {
@@ -200,6 +249,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.languages.registerCodeLensProvider(viewSelector, new ViewCodeLensProvider(emitter.event)),
     vscode.languages.registerDefinitionProvider(refSelector, new RenderDefinitionProvider()),
     vscode.languages.registerDefinitionProvider(refSelector, new RouteDefinitionProvider()),
+    vscode.languages.registerDefinitionProvider(rubySelector, new CallbackDefinitionProvider()),
     vscode.commands.registerCommand('railsExtention.openTargets', openTargets),
     vscode.commands.registerCommand('railsExtention.openControllerAction', openControllerAction),
   );

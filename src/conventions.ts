@@ -205,3 +205,70 @@ export function locateRouteLine(routesFile: string, helper: string): number {
   }
   return 0;
 }
+
+function escapeRe(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** テキスト中で `def <name>` の定義行（0 始まり）を探す。見つからなければ null。 */
+export function findDefLine(text: string, name: string): number | null {
+  const lines = text.split('\n');
+  // 末尾の `?`/`!` も名前の一部。後続が識別子文字でないことを保証する。
+  const re = new RegExp(`^\\s*def\\s+${escapeRe(name)}(?![A-Za-z0-9_!?])`);
+  for (let i = 0; i < lines.length; i++) {
+    if (re.test(lines[i])) {
+      return i;
+    }
+  }
+  return null;
+}
+
+/** ファイルを読み、`def <name>` の定義行を探す。 */
+export function findDefLineInFile(file: string, name: string): number | null {
+  let text: string;
+  try {
+    text = fs.readFileSync(file, 'utf8');
+  } catch {
+    return null;
+  }
+  return findDefLine(text, name);
+}
+
+function collectRubyFiles(dir: string, out: string[]): void {
+  let entries: fs.Dirent[];
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      collectRubyFiles(full, out);
+    } else if (entry.isFile() && entry.name.endsWith('.rb')) {
+      out.push(full);
+    }
+  }
+}
+
+/**
+ * コントローラーのコールバック(`before_action` 等)が参照しうるメソッドの
+ * 探索対象ファイル群を返す（現在ファイルは除く）。
+ * 現状は ApplicationController と controllers/concerns/ を対象にする。
+ */
+export function controllerScopeFiles(currentFile: string): string[] {
+  const loc = locateInApp(currentFile);
+  if (!loc || loc.kind !== 'controllers') {
+    return [];
+  }
+  const ctrlRoot = path.join(loc.appDir, 'controllers');
+  const files: string[] = [];
+  const appController = path.join(ctrlRoot, 'application_controller.rb');
+  if (fs.existsSync(appController)) {
+    files.push(appController);
+  }
+  collectRubyFiles(path.join(ctrlRoot, 'concerns'), files);
+
+  const current = path.normalize(currentFile);
+  return files.filter((f) => path.normalize(f) !== current);
+}

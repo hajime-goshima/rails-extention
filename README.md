@@ -12,6 +12,7 @@ RubyMine のガタージャンプに近い操作感を、CodeLens と Go to Defi
 | ビュー → アクション | CodeLens（ファイル先頭に `→ articles#show`） | `app/views/articles/show.html.erb` → コントローラーの `def show` |
 | render → partial | Go to Definition（`Cmd/Ctrl+Click` or `F12`） | `render "form"` / `render "shared/foo"` → `_form.html.erb` |
 | パスヘルパー → routes | Go to Definition | `articles_path` → `config/routes.rb` の該当行 |
+| コールバック → メソッド | Go to Definition | `before_action :set_article` → `def set_article`（同一ファイル → ApplicationController → concerns を探索） |
 
 - **アクション↔ビュー** は対応するビューが実在するときだけ CodeLens を表示する（存在しないアクションには出ない）。
 - 複数フォーマット（`.html.erb` と `.turbo_stream.erb` など）があれば、クリック時に選択候補を出す。
@@ -90,6 +91,7 @@ code --uninstall-extension hazm.rails-extention
 - `render template:` / `render layout:` は partial（`_` 始まり）として解決するため、対象が見つからないことがある。
 - パスヘルパー → routes は規約からの**ベストエフォート**探索。`resources` / `resource` / `as: :name` を手掛かりにするため、複雑なネストやカスタムルートでは `routes.rb` 先頭に飛ぶことがある。
 - ビュー → アクションは partial（`_` 始まり）やメーラービューには表示しない。
+- コールバック → メソッドは `before_action` などの **行**に対して動く（`only: %i[show edit]` のアクション名や `rescue_from ..., with: :handle` の `:handle` も可）。探索範囲は「同一ファイル → `ApplicationController` → `controllers/concerns/`」。任意の親クラスや `include` したモジュールは追わない。モデルのコールバック（`before_save :foo` 等）は同一ファイル内のみ解決する。
 
 ## ライセンス
 
